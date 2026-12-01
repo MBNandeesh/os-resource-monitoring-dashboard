@@ -1,0 +1,5 @@
+Flask>=3.0,<4.0
+psutil>=5.9,<8.0
+# Gunicorn is the WSGI server used by the Render (Linux) deployment. It does
+# not run on Windows, so local Windows installs skip it and use `python app.py`.
+gunicorn>=21.2,<24.0; sys_platform != "win32"

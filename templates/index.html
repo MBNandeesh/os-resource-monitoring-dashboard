@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS Resource Monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">OS</div>
+        <div>
+          <h1>Resource Monitor</h1>
+          <p class="subtitle" id="hostname">Reading system metrics…</p>
+        </div>
+      </div>
+      <div class="topbar-status">
+        <span class="status-pill" id="status-pill" data-state="loading">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status-text">Loading</span>
+        </span>
+        <span class="updated" id="last-updated">Waiting for first sample…</span>
+        <button class="ghost-btn" id="refresh-btn" type="button">Refresh now</button>
+      </div>
+    </header>
+
+    <div class="error-banner" id="error-banner" role="alert" hidden>
+      <strong>Unable to refresh metrics.</strong>
+      <span id="error-message">The server did not respond.</span>
+    </div>
+
+    <main class="page-body">
+      <div class="loading-overlay" id="loading-overlay">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Collecting live system metrics…</p>
+      </div>
+
+      <section class="cards" aria-label="Live metrics">
+        <article class="card">
+          <header class="card-head">
+            <h2>CPU</h2>
+            <span class="tag">Processor</span>
+          </header>
+          <div class="metric-value">
+            <span id="cpu-percent">—</span><span class="unit">%</span>
+          </div>
+          <div class="bar" role="presentation"><div class="bar-fill" id="cpu-bar"></div></div>
+          <dl class="stat-list">
+            <div><dt>Physical cores</dt><dd id="cpu-physical">—</dd></div>
+            <div><dt>Logical cores</dt><dd id="cpu-logical">—</dd></div>
+            <div><dt>Frequency</dt><dd id="cpu-frequency">—</dd></div>
+          </dl>
+        </article>
+
+        <article class="card">
+          <header class="card-head">
+            <h2>Memory</h2>
+            <span class="tag">RAM</span>
+          </header>
+          <div class="metric-value">
+            <span id="ram-percent">—</span><span class="unit">%</span>
+          </div>
+          <div class="bar" role="presentation"><div class="bar-fill" id="ram-bar"></div></div>
+          <dl class="stat-list">
+            <div><dt>Total</dt><dd id="ram-total">—</dd></div>
+            <div><dt>Used</dt><dd id="ram-used">—</dd></div>
+            <div><dt>Available</dt><dd id="ram-available">—</dd></div>
+          </dl>
+        </article>
+
+        <article class="card">
+          <header class="card-head">
+            <h2>Disk storage</h2>
+            <span class="tag">All partitions</span>
+          </header>
+          <div class="metric-value">
+            <span id="disk-percent">—</span><span class="unit">%</span>
+          </div>
+          <div class="bar" role="presentation"><div class="bar-fill" id="disk-bar"></div></div>
+          <dl class="stat-list">
+            <div><dt>Total</dt><dd id="disk-total">—</dd></div>
+            <div><dt>Used</dt><dd id="disk-used">—</dd></div>
+            <div><dt>Free</dt><dd id="disk-free">—</dd></div>
+          </dl>
+          <div class="io-row">
+            <div>
+              <span class="io-label">Read</span>
+              <span class="io-value" id="disk-read">—</span>
+            </div>
+            <div>
+              <span class="io-label">Write</span>
+              <span class="io-value" id="disk-write">—</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <header class="card-head">
+            <h2>Network</h2>
+            <span class="tag">Live throughput</span>
+          </header>
+          <div class="net-grid">
+            <div class="net-stat">
+              <span class="io-label">Download</span>
+              <span class="net-value" id="net-down">—</span>
+            </div>
+            <div class="net-stat">
+              <span class="io-label">Upload</span>
+              <span class="net-value" id="net-up">—</span>
+            </div>
+          </div>
+          <dl class="stat-list">
+            <div><dt>Total received</dt><dd id="net-recv-total">—</dd></div>
+            <div><dt>Total sent</dt><dd id="net-sent-total">—</dd></div>
+          </dl>
+        </article>
+      </section>
+
+      <section class="section" aria-labelledby="history-title">
+        <div class="section-head">
+          <h2 id="history-title">Performance history</h2>
+          <span class="hint">Last 60 samples · refreshed every 2 seconds</span>
+        </div>
+        <div class="charts">
+          <article class="card chart-card">
+            <header class="card-head">
+              <h3>CPU utilization</h3>
+              <span class="legend"><span class="legend-dot cpu"></span>CPU %</span>
+            </header>
+            <div class="chart-wrap">
+              <canvas id="cpu-chart" role="img" aria-label="CPU utilization history chart"></canvas>
+            </div>
+          </article>
+          <article class="card chart-card">
+            <header class="card-head">
+              <h3>Memory utilization</h3>
+              <span class="legend"><span class="legend-dot ram"></span>RAM %</span>
+            </header>
+            <div class="chart-wrap">
+              <canvas id="ram-chart" role="img" aria-label="Memory utilization history chart"></canvas>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="partitions-title">
+        <div class="section-head">
+          <h2 id="partitions-title">Disk partitions</h2>
+          <span class="hint">Mounted and readable volumes</span>
+        </div>
+        <div class="card table-card">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Device</th>
+                  <th scope="col">Mount</th>
+                  <th scope="col">File system</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Used</th>
+                  <th scope="col">Free</th>
+                  <th scope="col">Usage</th>
+                </tr>
+              </thead>
+              <tbody id="partitions-body">
+                <tr class="empty-row"><td colspan="7">Waiting for data…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <div class="split">
+        <section class="section" aria-labelledby="processes-title">
+          <div class="section-head">
+            <h2 id="processes-title">Top processes</h2>
+            <span class="hint">Top 10 by memory usage</span>
+          </div>
+          <div class="card table-card">
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Process</th>
+                    <th scope="col">PID</th>
+                    <th scope="col">CPU</th>
+                    <th scope="col">Memory</th>
+                  </tr>
+                </thead>
+                <tbody id="process-body">
+                  <tr class="empty-row"><td colspan="5">Waiting for data…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="system-title">
+          <div class="section-head">
+            <h2 id="system-title">System information</h2>
+            <span class="hint">This computer</span>
+          </div>
+          <div class="card">
+            <dl class="info-grid">
+              <div><dt>Operating system</dt><dd id="sys-os">—</dd></div>
+              <div><dt>Version</dt><dd id="sys-release">—</dd></div>
+              <div><dt>Platform</dt><dd id="sys-platform">—</dd></div>
+              <div><dt>Hostname</dt><dd id="sys-hostname">—</dd></div>
+              <div><dt>Uptime</dt><dd id="sys-uptime">—</dd></div>
+              <div><dt>Booted</dt><dd id="sys-boot">—</dd></div>
+            </dl>
+          </div>
+        </section>
+      </div>
+
+      <section class="section" aria-labelledby="scheduling-title">
+        <div class="section-head">
+          <h2 id="scheduling-title">Scheduling &amp; processor</h2>
+          <span class="hint">Kernel activity and per-core load</span>
+        </div>
+
+        <div class="scheduling-grid">
+          <article class="card">
+            <header class="card-head">
+              <h3>Processor</h3>
+              <span class="tag" id="cpu-vendor">CPU</span>
+            </header>
+            <p class="processor-name" id="cpu-brand">—</p>
+            <dl class="stat-list">
+              <div><dt>Architecture</dt><dd id="sys-arch">—</dd></div>
+              <div><dt>Cores (physical / logical)</dt><dd id="cpu-core-summary">—</dd></div>
+              <div><dt>Clock (current / max)</dt><dd id="cpu-clock-range">—</dd></div>
+            </dl>
+            <p class="micro-note">
+              “AMD64” is the name of the x86-64 instruction set used by 64-bit Intel
+              and AMD processors — it is not the CPU manufacturer.
+            </p>
+          </article>
+
+          <article class="card">
+            <header class="card-head">
+              <h3>Scheduler activity</h3>
+              <span class="tag">Since boot</span>
+            </header>
+            <dl class="info-grid wide">
+              <div><dt>Load average (1 / 5 / 15 min)</dt><dd id="sched-load">—</dd></div>
+              <div><dt>Processes</dt><dd id="sched-processes">—</dd></div>
+              <div><dt>Threads</dt><dd id="sched-threads">—</dd></div>
+              <div><dt>Context switches</dt><dd id="sched-ctx">—</dd></div>
+              <div><dt>Hardware interrupts</dt><dd id="sched-interrupts">—</dd></div>
+              <div><dt>Software interrupts</dt><dd id="sched-soft-interrupts">—</dd></div>
+              <div><dt>System calls</dt><dd id="sched-syscalls">—</dd></div>
+              <div><dt>CPU time (user / system / idle)</dt><dd id="sched-times">—</dd></div>
+            </dl>
+          </article>
+        </div>
+
+        <article class="card">
+          <header class="card-head">
+            <h3>Per-core utilization</h3>
+            <span class="hint" id="cores-count"></span>
+          </header>
+          <div class="cores" id="cores-grid">
+            <span class="hint">Waiting for data…</span>
+          </div>
+        </article>
+      </section>
+
+      <footer class="footer">
+        <span>Metrics are sampled locally on this computer.</span>
+        <span>API: <code>/api/metrics</code> · bind: 127.0.0.1</span>
+      </footer>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
